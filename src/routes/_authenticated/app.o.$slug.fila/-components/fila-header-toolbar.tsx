@@ -1,12 +1,11 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   CheckCheck,
-  CircleDashed,
+  ChevronRight,
   Filter,
   MoreHorizontal,
   Plus,
   Search,
-  UserRound,
   X,
 } from "lucide-react";
 import { InfoTip } from "@/components/info-tip";
@@ -17,6 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /** Abas da fila: escopo (Fila/Minhas/Órfãs) + corte de SLA (Atrasadas). */
 export type FilaTab = "fila" | "minhas" | "orfas" | "atrasadas";
@@ -53,15 +53,23 @@ function stateDotColor(v: string | undefined): string {
 }
 
 /**
- * Barra de ferramentas do topo da fila — componente 100% controlado
- * (sem estado de negócio próprio: tab, busca, filtro e mutations vivem
- * no route; popovers/menus gerenciam apenas abrir/fechar).
- *
- * Layout em linha única: strip de abas à esquerda (com scroll horizontal
- * só quando não cabe, no mobile) + cluster de ações à direita (busca em
- * popover, filtro de estado, ações secundárias e o `+` primário).
- * Pills de Minhas/Órfãs somem no zero (padrão sidebar); Atrasadas vira
- * ícone vermelho quando >0.
+ * Estilo das pílulas de aba — MESMO idioma visual das Configurações
+ * (TAB_TRIGGER_CLASS de configuracoes/route.tsx), adaptado pra strip
+ * compacta da fila: reset do shadcn + pílula flutuante, rolagem livre,
+ * feedback tátil active:scale-95. Texto explícito:
+ * Fila · Minhas · Órfãs · Atrasadas — sem ícones, com badge de contagem.
+ */
+const TAB_TRIGGER_CLASS =
+  "shrink-0 inline-flex items-center gap-1 justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer select-none outline-none transition-all duration-200 ease-in-out active:scale-95" +
+  " bg-secondary/50 text-muted-foreground border border-border/50" +
+  " hover:bg-secondary hover:text-foreground hover:shadow-sm hover:border-border" +
+  " data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:border-primary/20 data-[state=active]:font-semibold";
+
+/**
+ * Barra de ferramentas do topo da fila — componente 100% controlado.
+ * Faixa única horizontal rolável no mobile e no desktop (via arrasto com mouse
+ * ou roda do mouse), parando exatamente onde o usuário solta, com affordance
+ * explícita de que há mais itens à direita e respiro final para o botão "+".
  */
 export function FilaHeaderToolbar({
   tab,
@@ -88,90 +96,150 @@ export function FilaHeaderToolbar({
   onMarkAllRead: () => void;
   onNewDemanda: () => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [hasMoreRight, setHasMoreRight] = useState(false);
+
+  const updateScrollAffordance = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const remaining = el.scrollWidth - el.clientWidth - el.scrollLeft;
+    setHasMoreRight(remaining > 6);
+  }, []);
+
+  useEffect(() => {
+    updateScrollAffordance();
+    window.addEventListener("resize", updateScrollAffordance);
+    return () => window.removeEventListener("resize", updateScrollAffordance);
+  }, [updateScrollAffordance, counts]);
+
+  const scrollRightHint = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollBy({ left: 140, behavior: "smooth" });
+  };
+
   return (
-    <div className="flex items-center justify-between gap-1">
-      {/* Esquerda: strip de abas + InfoTip de escopos FORA do scroll
-          (visível mesmo quando a strip rola no mobile). */}
-      <div className="flex min-w-0 items-center gap-1">
-        {/* Abas Fila / Minhas / Órfãs / Atrasadas — strip única,
-            scroll horizontal só quando não cabe (mobile). */}
-        <div className="flex items-center gap-0.5 rounded-xl bg-muted/70 p-1 min-w-0 overflow-x-auto scrollbar-thin">
-        <button
-          onClick={() => onTabChange("fila")}
-          className={`flex shrink-0 items-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-semibold transition-all active:scale-95 ${tab === "fila"
-              ? "bg-card text-foreground shadow-[var(--shadow-card)]"
-              : "text-muted-foreground hover:text-foreground"
-            }`}
+    <div className="relative">
+      {/* Indicador visual à direita quando há mais abas/ações para deslizar */}
+      {hasMoreRight && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute right-0 top-0 bottom-1 w-14 z-10 flex items-center justify-end pr-1 bg-gradient-to-l from-background via-background/85 to-transparent"
         >
-          Fila
-          <span className="rounded-full bg-primary/10 px-0.5 py-px text-[10px] font-bold tabular-nums text-primary">
-            {counts.fila}
-          </span>
-        </button>
-        <button
-          onClick={() => onTabChange("minhas")}
-          title="Minhas demandas"
-          aria-label="Minhas demandas"
-          className={`flex shrink-0 items-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-semibold transition-all active:scale-95 ${tab === "minhas"
-              ? "bg-card text-foreground shadow-[var(--shadow-card)]"
-              : "text-muted-foreground hover:text-foreground"
-            }`}
-        >
-          <UserRound className="h-3.5 w-3.5" />
-          {counts.mine > 0 && (
-            <span
-              className={`rounded-full px-0.5 py-px text-[10px] font-bold tabular-nums ${tab === "minhas" ? "bg-primary/10 text-primary" : "bg-secondary text-foreground"
-                }`}
-            >
-              {counts.mine}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => onTabChange("orfas")}
-          title="Sem responsável (órfãs)"
-          aria-label="Sem responsável (órfãs)"
-          className={`flex shrink-0 items-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-semibold transition-all active:scale-95 ${tab === "orfas"
-              ? "bg-card text-foreground shadow-[var(--shadow-card)]"
-              : "text-muted-foreground hover:text-foreground"
-            }`}
-        >
-          <CircleDashed className="h-3.5 w-3.5" />
-          {counts.orphan > 0 && (
-            <span
-              className={`rounded-full px-0.5 py-px text-[10px] font-bold tabular-nums ${tab === "orfas" ? "bg-primary/10 text-primary" : "bg-secondary text-foreground"
-                }`}
-            >
-              {counts.orphan}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => onTabChange("atrasadas")}
-          title="Atrasadas (SLA estourado)"
-          aria-label="Atrasadas (SLA estourado)"
-          className={`flex shrink-0 items-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-semibold transition-all active:scale-95 ${tab === "atrasadas"
-              ? "bg-card text-foreground shadow-[var(--shadow-card)]"
-              : "text-muted-foreground hover:text-foreground"
-            }`}
-        >
-          <AlertTriangle
-            className={`h-3.5 w-3.5 ${counts.overdue > 0 ? "text-[var(--pill-red-fg)]" : ""}`}
-            strokeWidth={2.2}
-          />
-          {counts.overdue > 0 && (
-            <span className="rounded-full bg-[var(--pill-red-bg)] px-0.5 py-px text-[10px] font-bold tabular-nums text-[var(--pill-red-fg)]">
-              {counts.overdue}
-            </span>
-          )}
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={scrollRightHint}
+            aria-label="Deslizar para ver mais ações"
+            className="pointer-events-auto grid place-items-center h-6 w-6 rounded-full bg-card/90 border border-border/70 text-muted-foreground shadow-sm hover:text-foreground transition"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
-        <InfoTip text="Escopos: Fila = turno da equipe (operador vê só suas + órfãs); Minhas = atribuídas a você; Órfãs = sem responsável, disponíveis para assumir; Atrasadas = SLA ou prazo vencido." />
-      </div>
-      {/* Cluster de ações + ação primária */}
-      <div className="flex items-center gap-0.5 shrink-0">
-        <div className="flex items-center gap-0.5 rounded-xl bg-muted/70 p-1">
-          {/* Busca — ícone abre popover com o campo, some quando fecha */}
+      )}
+
+      {/* ── FAIXA ÚNICA ROLÁVEL ───────────────────────────────────────
+          Tudo aqui dentro rola junto. `flex-nowrap` impede quebra de linha.
+          `overflow-x-auto` habilita o scroll horizontal nativo no mobile
+          e via mouse/wheel no desktop, sem snap forçado.
+      */}
+      <div
+        ref={scrollRef}
+        onScroll={updateScrollAffordance}
+        onWheel={(e) => {
+          if (e.deltaY !== 0 && e.deltaX === 0 && !e.shiftKey) {
+            const el = e.currentTarget;
+            if (el.scrollWidth > el.clientWidth) {
+              el.scrollLeft += e.deltaY;
+            }
+          }
+        }}
+        onMouseDown={(e) => {
+          if (e.button !== 0) return;
+          const target = e.target as HTMLElement;
+          if (
+            target.closest(
+              "button, input, a, [role='menuitem'], [data-radix-popper-content-wrapper]",
+            )
+          ) {
+            return;
+          }
+          const el = e.currentTarget;
+          const startX = e.pageX - el.offsetLeft;
+          const scrollStart = el.scrollLeft;
+          let moved = false;
+
+          const onMove = (moveEvent: MouseEvent) => {
+            const x = moveEvent.pageX - el.offsetLeft;
+            const walk = x - startX;
+            if (Math.abs(walk) > 4) {
+              moved = true;
+              el.style.cursor = "grabbing";
+              el.style.userSelect = "none";
+            }
+            if (moved) {
+              el.scrollLeft = scrollStart - walk;
+            }
+          };
+
+          const onUp = () => {
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+            el.style.cursor = "";
+            el.style.userSelect = "";
+          };
+
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
+        }}
+        className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none pr-12 pb-1 cursor-grab active:cursor-grabbing"
+      >
+        {/* ── 1. ABAS (Tabs do shadcn, controladas) ─────────────────── */}
+        <Tabs
+          value={tab}
+          onValueChange={(v) => onTabChange(v as FilaTab)}
+          className="shrink-0"
+        >
+          <TabsList className="flex flex-nowrap items-center gap-1.5 w-max h-auto bg-transparent p-0 justify-start rounded-none">
+            <TabsTrigger value="fila" className={TAB_TRIGGER_CLASS}>
+              Fila
+              <span className="rounded-full bg-primary/15 px-1 py-px text-[10px] font-bold tabular-nums text-primary">
+                {counts.fila}
+              </span>
+            </TabsTrigger>
+
+            {counts.mine > 0 && (
+              <TabsTrigger value="minhas" className={TAB_TRIGGER_CLASS}>
+                Minhas
+                <span className="rounded-full bg-secondary px-1 py-px text-[10px] font-bold tabular-nums text-foreground">
+                  {counts.mine}
+                </span>
+              </TabsTrigger>
+            )}
+
+            {counts.orphan > 0 && (
+              <TabsTrigger value="orfas" className={TAB_TRIGGER_CLASS}>
+                Órfãs
+                <span className="rounded-full bg-secondary px-1 py-px text-[10px] font-bold tabular-nums text-foreground">
+                  {counts.orphan}
+                </span>
+              </TabsTrigger>
+            )}
+
+            <TabsTrigger value="atrasadas" className={TAB_TRIGGER_CLASS}>
+              Atrasadas
+              {counts.overdue > 0 && (
+                <span className="rounded-full bg-[var(--pill-red-bg)] px-1 py-px text-[10px] font-bold tabular-nums text-[var(--pill-red-fg)]">
+                  {counts.overdue}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {/* ── 2. CLUSTER DE AÇÕES (Busca, Filtro, Mais) ─────────────── */}
+        <div className="flex shrink-0 items-center gap-0.5 rounded-xl bg-muted/70 p-1">
+          {/* Busca */}
           <Popover>
             <PopoverTrigger asChild>
               <button
@@ -206,7 +274,8 @@ export function FilaHeaderToolbar({
               </div>
             </PopoverContent>
           </Popover>
-          {/* Filtro de estado — ícone abre menu, fecha sozinho ao escolher */}
+
+          {/* Filtro de Estado */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -227,8 +296,7 @@ export function FilaHeaderToolbar({
                 <DropdownMenuItem
                   key={s.label}
                   onClick={() => onStateChange(s.v)}
-                  className={`gap-2 text-xs cursor-pointer rounded-lg ${state === s.v ? "font-semibold text-primary" : ""
-                    }`}
+                  className={`gap-2 text-xs cursor-pointer rounded-lg ${state === s.v ? "font-semibold text-primary" : ""}`}
                 >
                   <span className={`h-2 w-2 rounded-full shrink-0 ${stateDotColor(s.v)}`} />
                   {s.label}
@@ -236,8 +304,8 @@ export function FilaHeaderToolbar({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* Mais opções — ações secundárias (a primária é o + ao lado).
-              w-56: o w-196 anterior virava 784px no Tailwind v4 (menu gigante). */}
+
+          {/* Mais Opções */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -260,15 +328,24 @@ export function FilaHeaderToolbar({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        {/* Ação primária: nova demanda (visível, nunca escondida) */}
+
+        {/* ── 3. INFOTIP (viaja junto na faixa) ─────────────────────── */}
+        <span className="shrink-0">
+          <InfoTip text="Escopos: Fila = turno da equipe (operador vê só suas + órfãs); Minhas = atribuídas a você; Órfãs = sem responsável, disponíveis para assumir; Atrasadas = SLA ou prazo vencido." />
+        </span>
+
+        {/* ── 4. AÇÃO PRIMÁRIA (+ Nova Demanda) ─────────────────────── */}
         <button
           onClick={onNewDemanda}
           title="Nova demanda"
           aria-label="Nova demanda"
-          className="grid place-items-center h-7 w-7 rounded-lg bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 hover:shadow-md active:scale-[0.96]"
+          className="grid shrink-0 place-items-center h-7 w-7 rounded-lg bg-primary text-primary-foreground shadow-sm transition hover:brightness-110 hover:shadow-md active:scale-[0.96]"
         >
           <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
         </button>
+
+        {/* Respiro final para o botão "+" não parar sob o degradê */}
+        <span aria-hidden className="w-3 shrink-0" />
       </div>
     </div>
   );

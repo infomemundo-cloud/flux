@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Building2, Loader2, Save, Trash2, Upload } from "lucide-react";
@@ -7,26 +7,15 @@ import { updateOrganization, uploadOrgLogo } from "@/lib/orgs.functions";
 import { friendlyError } from "@/lib/friendly-error";
 import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/info-tip";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 const ACCEPTED = ["image/png", "image/jpeg", "image/svg+xml", "image/webp"];
 const MAX_BYTES = 2 * 1024 * 1024;
 
 /**
- * Identidade da organização (aba Geral) em grid de 2 colunas:
- * - ESQUERDA: logo slim (box 24x24) com ações SOMENTE em ícone + tooltips
- *   (ícones ao lado, sempre visíveis — overlay no hover quebraria touch/a11y);
- * - DIREITA: nome editável + slug somente-leitura (imutável por decisão,
- *   regra explicada via tooltip) com inputs proporcionais (max-w-md) e
- *   save compacto no rodapé + indicador de alterações não salvas.
- * Um único UPDATE (name + logo_url); toast + invalidate ["org", slug].
- * O InfoTip vem da FONTE ÚNICA (@/components/info-tip); os Tooltip daqui
- * são só pros botões de ação do logo (trocar/remover).
+ * Identidade e informações da organização (aba Geral):
+ * - Bloco superior compacto: preview do logo (object-contain) + ações explícitas;
+ * - Bloco de dados: nome editável + slug somente-leitura (com InfoTip);
+ * - Rodapé com indicador de alterações pendentes e botão Salvar.
  */
 export function OrgIdentitySection({
   orgId,
@@ -47,6 +36,12 @@ export function OrgIdentitySection({
   const [nameDraft, setNameDraft] = useState(orgName);
   const [logoDraft, setLogoDraft] = useState<string | null>(orgLogoUrl);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (localPreview) URL.revokeObjectURL(localPreview);
+    };
+  }, [localPreview]);
 
   const dirty = nameDraft.trim() !== orgName || logoDraft !== orgLogoUrl;
 
@@ -108,20 +103,19 @@ export function OrgIdentitySection({
   const canRemove = !!logoDraft || !!localPreview;
 
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-      {/* COLUNA 1 — Identidade visual (logo slim + ações em ícone) */}
-      <div className="card-elevated space-y-4 p-4 sm:p-5">
-        <div className="text-sm font-semibold">Identidade visual</div>
-        <div className="flex items-center gap-4">
-          <div className="relative grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-secondary/40">
+    <div className="card-elevated overflow-hidden">
+      {/* Identidade visual — bloco horizontal compacto */}
+      <div className="p-4 sm:p-5">
+        <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:gap-4">
+          <div className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-secondary/40 p-1.5 sm:h-[76px] sm:w-[76px]">
             {preview ? (
               <img
                 src={preview}
                 alt="Logotipo da organização"
-                className="h-full w-full object-cover"
+                className="h-full w-full rounded-md object-contain"
               />
             ) : (
-              <Building2 className="h-8 w-8 text-muted-foreground" />
+              <Building2 className="h-6 w-6 text-muted-foreground sm:h-7 sm:w-7" />
             )}
             {upload.isPending && (
               <span className="absolute inset-0 grid place-items-center bg-black/40">
@@ -129,96 +123,95 @@ export function OrgIdentitySection({
               </span>
             )}
           </div>
-          <div className="flex flex-col gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept={ACCEPTED.join(",")}
-              onChange={handleFile}
-              className="hidden"
-            />
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Trocar logotipo"
-                    disabled={upload.isPending}
-                    onClick={() => fileRef.current?.click()}
-                    className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-60"
-                  >
-                    <Upload className="h-4 w-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right">Trocar logotipo</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Remover logotipo"
-                    disabled={!canRemove}
-                    onClick={removeLogo}
-                    className="grid h-9 w-9 place-items-center rounded-lg border border-destructive/40 text-destructive transition hover:bg-destructive/10 disabled:opacity-40"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right">Remover logotipo</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+
+          <div className="min-w-0 flex-1 space-y-2">
+            <div>
+              <div className="text-sm font-semibold text-foreground">Identidade visual</div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                PNG, JPG, SVG ou WEBP · até 2 MB
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileRef}
+                type="file"
+                accept={ACCEPTED.join(",")}
+                onChange={handleFile}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={upload.isPending}
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground transition hover:bg-secondary disabled:opacity-60"
+              >
+                <Upload className="h-3.5 w-3.5 shrink-0" />
+                {preview ? "Alterar logo" : "Enviar logo"}
+              </button>
+              {canRemove && (
+                <button
+                  type="button"
+                  disabled={upload.isPending}
+                  onClick={removeLogo}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border/70 px-2.5 text-xs font-medium text-muted-foreground transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                  Remover
+                </button>
+              )}
+            </div>
           </div>
         </div>
-        <p className="text-[10px] leading-relaxed text-muted-foreground">
-          Formatos suportados: PNG, JPG, SVG ou WEBP (máx. 2MB). Clique nos
-          ícones para alterar.
-        </p>
       </div>
 
-      {/* COLUNA 2 — Informações da organização (inputs proporcionais) */}
-      <div className="card-elevated flex flex-col gap-4 p-4 sm:p-5">
-        <div className="text-sm font-semibold">Informações da organização</div>
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">
-            Nome da organização
-          </label>
-          <Input
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            placeholder="Nome da organização"
-            maxLength={120}
-            className="max-w-md"
-          />
+      {/* Informações da organização */}
+      <div className="border-t border-border/50 p-4 sm:p-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label htmlFor="org-name-input" className="text-xs font-medium text-muted-foreground">
+              Nome da organização
+            </label>
+            <Input
+              id="org-name-input"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              placeholder="Nome da organização"
+              maxLength={120}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="org-slug-input"
+              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+            >
+              Slug da organização
+              <InfoTip text="O slug é o identificador único da URL e não pode ser alterado após a criação." />
+            </label>
+            <Input id="org-slug-input" value={orgSlug} disabled className="font-mono text-xs" />
+          </div>
         </div>
-        <div className="space-y-1">
-          <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            Slug da organização
-            <InfoTip text="O slug é o identificador único da URL e não pode ser alterado após a criação." />
-          </label>
-          <Input value={orgSlug} disabled className="max-w-md" />
-        </div>
-        <div className="mt-auto flex items-center justify-end gap-2 pt-2">
-          {dirty && (
-            <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
-              alterações não salvas
-            </span>
+      </div>
+
+      {/* Rodapé de ação */}
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border/50 bg-muted/25 px-4 py-3 sm:px-5">
+        {dirty && (
+          <span className="mr-auto text-xs font-medium text-amber-600 dark:text-amber-400">
+            Alterações não salvas
+          </span>
+        )}
+        <button
+          type="button"
+          disabled={!dirty || save.isPending || upload.isPending || !nameDraft.trim()}
+          onClick={() => save.mutate()}
+          className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50 sm:w-auto"
+        >
+          {save.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Save className="h-3.5 w-3.5" />
           )}
-          <button
-            type="button"
-            disabled={!dirty || save.isPending || upload.isPending || !nameDraft.trim()}
-            onClick={() => save.mutate()}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
-          >
-            {save.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
-            )}
-            Salvar alterações
-          </button>
-        </div>
+          Salvar alterações
+        </button>
       </div>
     </div>
   );

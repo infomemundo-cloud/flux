@@ -50,27 +50,32 @@ export function DangerZoneSection({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/5 p-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive">
-            <AlertTriangle className="h-4 w-4" strokeWidth={2.2} />
+      <div className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card/70 px-4 py-3.5 transition-colors hover:border-destructive/35 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
+          <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive sm:mt-0">
+            <AlertTriangle className="h-4 w-4" strokeWidth={2.1} />
           </span>
-          <div className="text-sm font-semibold text-destructive">Zona de Perigo</div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <span>Zona de Perigo</span>
+              <InfoTip text="A exclusão de uma organização é permanente e irreversível. Todos os contatos, demandas, mensagens e configurações associadas serão apagados para sempre." />
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Exclui permanentemente a organização e todos os dados vinculados.
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <InfoTip text="A exclusão de uma organização é permanente e irreversível. Todos os contatos, demandas, mensagens e configurações associadas serão apagados para sempre." />
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmText("");
-              setOpen(true);
-            }}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-destructive px-3 text-xs font-semibold text-destructive-foreground transition hover:brightness-110"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Excluir Organização
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setConfirmText("");
+            setOpen(true);
+          }}
+          className="inline-flex h-8 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-destructive/35 bg-transparent px-3 text-xs font-medium text-destructive transition hover:bg-destructive hover:text-destructive-foreground sm:w-auto"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          Excluir organização
+        </button>
       </div>
 
       {open && (
