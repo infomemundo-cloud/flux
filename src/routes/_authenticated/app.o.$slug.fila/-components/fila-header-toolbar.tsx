@@ -60,7 +60,7 @@ function stateDotColor(v: string | undefined): string {
  * Fila · Minhas · Órfãs · Atrasadas — sem ícones, com badge de contagem.
  */
 const TAB_TRIGGER_CLASS =
-  "shrink-0 inline-flex items-center gap-1 justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer select-none outline-none transition-all duration-200 ease-in-out active:scale-95" +
+  "group shrink-0 inline-flex items-center gap-1 justify-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer select-none outline-none transition-all duration-200 ease-in-out active:scale-95" +
   " bg-secondary/50 text-muted-foreground border border-border/50" +
   " hover:bg-secondary hover:text-foreground hover:shadow-sm hover:border-border" +
   " data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:border-primary/20 data-[state=active]:font-semibold";
@@ -203,7 +203,7 @@ export function FilaHeaderToolbar({
           <TabsList className="flex flex-nowrap items-center gap-1.5 w-max h-auto bg-transparent p-0 justify-start rounded-none">
             <TabsTrigger value="fila" className={TAB_TRIGGER_CLASS}>
               Fila
-              <span className="rounded-full bg-primary/15 px-1 py-px text-[10px] font-bold tabular-nums text-primary">
+              <span className="rounded-full bg-primary/15 text-primary group-data-[state=active]:bg-background group-data-[state=active]:text-foreground px-1.5 py-px text-[10px] font-bold tabular-nums transition-colors">
                 {counts.fila}
               </span>
             </TabsTrigger>
@@ -211,7 +211,7 @@ export function FilaHeaderToolbar({
             {counts.mine > 0 && (
               <TabsTrigger value="minhas" className={TAB_TRIGGER_CLASS}>
                 Minhas
-                <span className="rounded-full bg-secondary px-1 py-px text-[10px] font-bold tabular-nums text-foreground">
+                <span className="rounded-full bg-secondary px-1.5 py-px text-[10px] font-bold tabular-nums text-foreground">
                   {counts.mine}
                 </span>
               </TabsTrigger>
@@ -220,7 +220,7 @@ export function FilaHeaderToolbar({
             {counts.orphan > 0 && (
               <TabsTrigger value="orfas" className={TAB_TRIGGER_CLASS}>
                 Órfãs
-                <span className="rounded-full bg-secondary px-1 py-px text-[10px] font-bold tabular-nums text-foreground">
+                <span className="rounded-full bg-secondary px-1.5 py-px text-[10px] font-bold tabular-nums text-foreground">
                   {counts.orphan}
                 </span>
               </TabsTrigger>
@@ -229,7 +229,7 @@ export function FilaHeaderToolbar({
             <TabsTrigger value="atrasadas" className={TAB_TRIGGER_CLASS}>
               Atrasadas
               {counts.overdue > 0 && (
-                <span className="rounded-full bg-[var(--pill-red-bg)] px-1 py-px text-[10px] font-bold tabular-nums text-[var(--pill-red-fg)]">
+                <span className="rounded-full bg-[var(--pill-red-bg)] px-1.5 py-px text-[10px] font-bold tabular-nums text-[var(--pill-red-fg)]">
                   {counts.overdue}
                 </span>
               )}
