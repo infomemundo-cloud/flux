@@ -25,7 +25,6 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { formatRelative, PriorityBadge, STATE_LABEL } from "@/components/demandas-ui";
-import { STATE_COLOR } from "@/lib/demandas/state-colors";
 import { FilaSidebarContext } from "@/lib/demandas/fila-sidebar-context";
 import { useOrgSidebar } from "@/lib/org-sidebar-context";
 import { resolveContactName } from "@/lib/demandas/resolve-contact-name";
@@ -67,40 +66,26 @@ function activityIso(d: any): string {
   return lm > up ? lm : up;
 }
 
-/**
- * Borda lateral de 4px: SLA estourado SEMPRE vence (carmim); senão, cor do
- * estado do ticket. Tokens de estado (não paleta hardcoded) pra manter os
- * 3 temas do design system coerentes.
- */
-function leftBorderColor(d: any): string {
-  if (isOverdueDemanda(d)) return "bg-[var(--pill-red-fg)]";
-  switch (d.state) {
-    case "novo":
-      return "bg-[var(--state-novo)]";
-    case "em_analise":
-      return "bg-[var(--state-analise)]";
-    case "aguardando_cliente":
-      return "bg-[var(--state-aguardando)]";
-    case "aguardando_revisao_humana":
-      return "bg-[var(--pill-violet-fg)]";
-    case "concluido":
-      return "bg-[var(--state-resolvido)]";
-    default:
-      return "bg-muted-foreground/40";
-  }
-}
+const COMPACT_STATE_LABEL: Record<string, string> = {
+  novo: "Novo",
+  em_analise: "Em análise",
+  aguardando_cliente: "Aguardando",
+  aguardando_revisao_humana: "Revisão",
+  concluido: "Concluído",
+};
+
+const STATE_PILL_CLASS: Record<string, string> = {
+  novo: "pill-brand",
+  em_analise: "pill-amber",
+  aguardando_cliente: "pill-orange",
+  aguardando_revisao_humana: "pill-violet",
+  concluido: "pill-green",
+};
 
 /**
- * Chip da direita do card — regra de mercado (Intercom/Zendesk/Front):
- *  1) SLA estourado = alarme, vence tudo (carmim);
- *  2) concluída = estado terminal explícito (✓ verde);
- *  3) prioridade SÓ quando desvia do default (alta/urgente) —
- *     "média/baixa" em todo card é ruído que as grandes não mostram;
- *  4) demais = ESTADO como chip neutro (dot da cor do estado + rótulo
- *     minúsculo), porque a aba Fila é mista — quando a lista é homogênea
- *     por estado, o estado some do card e vira navegação (abas/filtro).
- * A borda lateral continua sendo a leitura passiva de estado; o chip é
- * a leitura ativa do que pede ação AGORA.
+ * Badge de estado exibido no topo direito do card.
+ * SLA estourado tem prioridade máxima; demais estados usam os tokens semânticos
+ * (pill-*) do design system, legíveis em light, dark e corporate.
  */
 function FilaStateChip({ d }: { d: any }) {
   if (isOverdueDemanda(d)) {
@@ -108,110 +93,112 @@ function FilaStateChip({ d }: { d: any }) {
       <span
         title="SLA estourado"
         aria-label="SLA estourado"
-        className="inline-flex items-center gap-0.5 rounded-md bg-[var(--pill-red-bg)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--pill-red-fg)]"
+        className="pill-red inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider leading-none"
       >
-        <AlertTriangle className="h-3 w-3" strokeWidth={2.4} /> SLA
+        <AlertTriangle className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+        SLA
       </span>
     );
   }
   if (d.state === "concluido") {
     return (
       <span
-        title="Concluída"
-        aria-label="Concluída"
-        className="inline-flex items-center gap-0.5 rounded-md bg-[var(--pill-green-bg)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--pill-green-fg)]"
+        title="Concluído"
+        aria-label="Concluído"
+        className="pill-green inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider leading-none"
       >
-        <CheckCircle2 className="h-3 w-3" strokeWidth={2.4} /> Ok
+        <CheckCircle2 className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+        {COMPACT_STATE_LABEL.concluido}
       </span>
     );
   }
-  if (d.priority === "alta" || d.priority === "urgente") {
-    return <PriorityBadge priority={d.priority} />;
-  }
+  const fullLabel = STATE_LABEL[d.state] ?? d.state;
+  const compactLabel = COMPACT_STATE_LABEL[d.state] ?? fullLabel;
+  const pillClass = STATE_PILL_CLASS[d.state] ?? "pill-neutral";
   return (
     <span
-      title={`Estado: ${STATE_LABEL[d.state] ?? d.state}`}
-      className="inline-flex items-center gap-1 rounded-md bg-secondary/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground"
+      title={`Estado: ${fullLabel}`}
+      className={`${pillClass} inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider leading-none`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${STATE_COLOR[d.state] ?? "bg-muted-foreground/40"}`} />
-      {STATE_LABEL[d.state] ?? d.state}
+      {compactLabel}
     </span>
   );
 }
 
 /**
- * Card da fila — hierarquia por "contraste passivo" (estilo e-mail moderno),
- * válida nos 3 temas SEM hardcoded de paleta:
- * - NÃO LIDO: superfície elevada (bg-card; no dark sobe pra bg-popover) +
- *   ring visível + sombra profunda no dark + nome bold + prévia medium +
- *   dot primário no avatar.
- * - LIDO: superfície afundada (bg-muted/40; no dark black/20) + ring
- *   transparente + sem sombra + pesos normais + sem dot.
+ * Card limpo da fila (sem barra lateral):
+ * - Avatar à esquerda em proporção equilibrada.
+ * - Linha principal: nome do contato (com um único indicador discreto se não lida),
+ *   badge de estado semântico e tempo relativo.
+ * - Corpo: prévia da mensagem em uma linha (truncate) e prioridade elevada quando houver.
+ * - Hover e seleção via superfície e borda sutil, compatível com light, dark e corporate.
  */
-function FilaCard({ d, slug }: { d: any; slug: string }) {
+function FilaCard({ d, slug, selected }: { d: any; slug: string; selected: boolean }) {
   const unread = !!d.unread;
   const contactName = resolveContactName(d);
   const isGroup = !!d.whatsapp_jid?.endsWith("@g.us");
+  const showPriority =
+    !isOverdueDemanda(d) &&
+    d.state !== "concluido" &&
+    (d.priority === "alta" || d.priority === "urgente");
+
   return (
     <Link
       to="/app/o/$slug/fila/demandas/$id"
       params={{ slug, id: d.id }}
-      className={`group relative flex gap-3 overflow-hidden rounded-xl py-3 pl-4 pr-3 transition-all duration-150 active:scale-[0.98] ${
-        unread
-          ? "bg-card dark:bg-popover shadow-[var(--shadow-card)] ring-1 ring-border/60 dark:ring-white/10 dark:shadow-[0_4px_12px_oklch(0_0_0/0.5)] hover:shadow-[var(--shadow-pop)] hover:ring-primary/40"
-          : "bg-muted/40 dark:bg-black/20 shadow-none ring-1 ring-transparent hover:bg-muted/60 dark:hover:bg-black/25"
+      aria-current={selected ? "page" : undefined}
+      className={`group flex items-center gap-3 rounded-xl border p-3 transition-all duration-150 active:scale-[0.99] ${
+        selected
+          ? "bg-accent/70 border-primary/35 ring-1 ring-primary/15 shadow-[var(--shadow-card)]"
+          : "bg-card border-border/50 hover:bg-accent/50 hover:border-border/80"
       }`}
     >
-      {/* Indicador lateral: SLA estourado (carmim) ou cor do estado */}
-      <span className={`absolute left-0 top-2 bottom-2 w-1 rounded-r-full ${leftBorderColor(d)}`} />
-      <div className="relative shrink-0">
-        <ContactAvatar url={d.contacts?.avatar_url ?? null} name={contactName} tone="neutral" />
-        {/* Dot discreto de NÃO LIDA — some quando a demanda é aberta */}
-        {unread && (
-          <span
-            title="Não lida"
-            aria-label="Não lida"
-            className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-card dark:ring-popover"
-          />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <span
-            className={`truncate text-xs ${
-              unread ? "font-bold text-foreground" : "font-medium text-muted-foreground dark:text-foreground/50"
-            }`}
-          >
-            {contactName}
-          </span>
-          {/* Coluna direita (camada 3 do anúncio): horário em cima,
-              chip de estado/prioridade embaixo. */}
-          <div className="flex shrink-0 flex-col items-end gap-1">
+      <ContactAvatar url={d.contacts?.avatar_url ?? null} name={contactName} tone="neutral" />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            {unread && (
+              <span
+                title="Não lida"
+                aria-label="Não lida"
+                className="h-2 w-2 shrink-0 rounded-full bg-primary"
+              />
+            )}
             <span
-              className={`flex items-center gap-0.5 text-[10px] tabular-nums ${
-                unread ? "text-muted-foreground" : "text-muted-foreground/70"
+              className={`truncate text-xs ${
+                unread ? "font-semibold text-foreground" : "font-medium text-foreground/90"
               }`}
             >
-              <span
-                title={isGroup ? "Conversa em grupo" : "WhatsApp"}
-                aria-label={isGroup ? "Conversa em grupo" : "WhatsApp"}
-                className={unread ? "text-muted-foreground/80" : "text-muted-foreground/60"}
-              >
-                {isGroup ? <Users className="h-3 w-3" /> : <MessageCircle className="h-3 w-3" />}
-              </span>
+              {contactName}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <FilaStateChip d={d} />
+            <span className="text-[10px] tabular-nums text-muted-foreground">
               {formatRelative(activityIso(d))}
             </span>
-            <FilaStateChip d={d} />
           </div>
         </div>
-        <div
-          className={`mt-0.5 truncate text-[11px] ${
-            unread
-              ? "font-medium text-foreground/80"
-              : "font-normal text-muted-foreground/70 dark:text-foreground/40"
-          }`}
-        >
-          {d.last_message_preview || d.title}
+        <div className="flex items-center justify-between gap-2">
+          <div
+            className={`flex min-w-0 flex-1 items-center gap-1.5 text-[11px] ${
+              unread ? "font-medium text-foreground/80" : "font-normal text-muted-foreground"
+            }`}
+          >
+            <span
+              title={isGroup ? "Conversa em grupo" : "WhatsApp"}
+              aria-label={isGroup ? "Conversa em grupo" : "WhatsApp"}
+              className="shrink-0 text-muted-foreground/70"
+            >
+              {isGroup ? <Users className="h-3 w-3" /> : <MessageCircle className="h-3 w-3" />}
+            </span>
+            <span className="truncate">{d.last_message_preview || d.title}</span>
+          </div>
+          {showPriority && (
+            <span className="shrink-0">
+              <PriorityBadge priority={d.priority} />
+            </span>
+          )}
         </div>
       </div>
     </Link>
@@ -310,6 +297,7 @@ function FilaEmptyState({
 
 function FilaPage() {
   const { slug } = useParams({ from: "/_authenticated/app/o/$slug/fila" });
+  const { id: selectedId } = useParams({ strict: false }) as { id?: string };
   const location = useLocation();
   const orgFn = useServerFn(getOrgBySlug);
   const { data: org } = useQuery({ queryKey: ["org", slug], queryFn: () => orgFn({ data: { slug } }) });
@@ -636,7 +624,7 @@ function FilaPage() {
                     </div>
                   )}
                   {data.map((d: any) => (
-                    <FilaCard key={d.id} d={d} slug={slug} />
+                    <FilaCard key={d.id} d={d} slug={slug} selected={selectedId === d.id} />
                   ))}
 
                   {/* Sentinela de rolagem infinita automática */}
