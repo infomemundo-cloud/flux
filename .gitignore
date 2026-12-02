@@ -42,3 +42,11 @@ dist-ssr
 /supabase/
 
 scripts/
+
+# Documentação de engenharia: o manual (ENGINEERING_HANDBOOK.md), os ADRs
+# (DECISIONS_LOG.md) e o índice (README.md) SÃO versionados — são a fonte
+# da verdade limpa do projeto. O subdiretório doc/private/ guarda forense
+# de incidentes, mapa de credenciais e PII de testers: NUNCA sobe pro repo
+# (LGPD + segredo). A âncora "/" no padrão abaixo é opcional aqui porque
+# "doc/private/" já é um caminho relativo à raiz do repo.
+doc/private/

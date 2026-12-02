@@ -4,24 +4,21 @@ import {
   ArrowRight,
   Bell,
   Check,
-  CircleDashed,
   Copy,
-  Filter,
   GitBranch,
   History,
   Inbox,
   LayoutDashboard,
   Lock,
   MessageCircle,
-  Plus,
-  Search,
+  Search, // Mantido para outros usos se houver, mas removido do mockup da fila
   Settings2,
   ShieldCheck,
   Timer,
-  TriangleAlert,
   Users,
   Webhook,
   Zap,
+  ChevronRight, // Ícone para o ">" de scroll/mais abas
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,13 +86,12 @@ function Reveal({
 }
 
 /**
- * Mockup FIEL ao produto real (fila + conversa aberta), com a bolha de
- * acompanhamento do atendimento e o pill "Acompanhamento" — o mesmo que o operador vê no
- * histórico. Réplica de anatomia, não de dados: nomes/conteúdos ilustrativos.
- * - sidebar AZUL sólida (bg-primary) com tile ativo e dot de alerta;
- * - header da fila com pílulas de contagem (atrasadas em pill vermelho);
- * - cards com faixa 4px arredondada, avatar circular, dot de não-lida;
- * - bolhas com border-left colorida (cliente verde / agente primary).
+ * Mockup FIEL ao produto real (fila + conversa aberta).
+ * ATUALIZAÇÃO 2026-12-02:
+ * - Removidos ícones de busca, filtro e botão + da barra da fila.
+ * - Mantidas apenas as abas de texto (Fila, Minhas, Órfãs, Atrasadas) + ícone de scroll (>).
+ * - Removidas barras laterais coloridas dos cards.
+ * - Abas em texto puro com contadores.
  */
 function ProductMockup() {
   const queue = [
@@ -104,7 +100,6 @@ function ProductMockup() {
       name: "Carlos Mendes",
       time: "há 2 min",
       preview: "Meu pedido ainda será entregue hoje?",
-      stripe: "var(--pill-red-fg)",
       unread: true,
     },
     {
@@ -112,7 +107,6 @@ function ProductMockup() {
       name: "Juliana Costa",
       time: "há 5 min",
       preview: "Pode enviar o orçamento atualizado?",
-      stripe: "var(--state-novo)",
       unread: true,
     },
     {
@@ -120,7 +114,6 @@ function ProductMockup() {
       name: "Marcos Lima",
       time: "21/10/2026",
       preview: "Conseguiram verificar meu chamado?",
-      stripe: "var(--pill-red-fg)",
       unread: false,
     },
     {
@@ -128,16 +121,18 @@ function ProductMockup() {
       name: "Fernanda Alves",
       time: "05/10/2026",
       preview: "Perfeito, obrigado pelo retorno!",
-      stripe: "var(--state-resolvido)",
       unread: false,
     },
   ];
+  
+  // Abas ajustadas: texto puro, counts atualizados, sem ícones
   const tabs = [
-    { label: "Fila", count: 4, kind: "active" as const },
-    { label: "Minhas", count: 1, kind: "plain" as const, icon: "user" as const },
-    { label: "Órfãs", count: 2, kind: "plain" as const, icon: "orphan" as const },
-    { label: "Atrasadas", count: 2, kind: "alert" as const, icon: "alert" as const },
+    { label: "Fila", count: 5, kind: "active" as const },
+    { label: "Minhas", count: 2, kind: "plain" as const },
+    { label: "Órfãs", count: 3, kind: "plain" as const },
+    { label: "Atrasadas", count: 0, kind: "plain" as const },
   ];
+
   return (
     <div className="relative mx-auto w-full max-w-[680px] lg:mx-0" aria-hidden="true">
       {/* Glow radial suave atrás da janela */}
@@ -185,33 +180,23 @@ function ProductMockup() {
                     key={t.label}
                     className={
                       t.kind === "active"
-                        ? "inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold text-foreground shadow-sm"
-                        : t.kind === "alert"
-                          ? "inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--pill-red-bg)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--pill-red-fg)]"
-                          : "inline-flex shrink-0 items-center gap-1 rounded-lg px-1 py-0.5 text-[9px] font-semibold text-muted-foreground"
+                        ? "inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[9px] font-bold text-primary-foreground shadow-sm"
+                        : "inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/50 px-2 py-0.5 text-[9px] font-semibold text-muted-foreground"
                     }
                   >
-                    {t.icon === "user" && <Users className="h-2.5 w-2.5" />}
-                    {t.icon === "orphan" && <CircleDashed className="h-2.5 w-2.5" />}
-                    {t.icon === "alert" && <TriangleAlert className="h-2.5 w-2.5" />}
-                    {t.kind === "active" ? t.label : ""}
-                    <span className="tabular-nums">{t.count}</span>
+                    {t.label}
+                    <span className="tabular-nums opacity-80">{t.count}</span>
                   </span>
                 ))}
               </div>
+              {/* Apenas o ícone de scroll/mais abas, sem busca/filtro/+ */}
               <div className="flex shrink-0 items-center gap-0.5">
                 <span className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground">
-                  <Search className="h-3 w-3" />
-                </span>
-                <span className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground">
-                  <Filter className="h-3 w-3" />
-                </span>
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                  <Plus className="h-3 w-3" />
+                  <ChevronRight className="h-3 w-3" />
                 </span>
               </div>
             </div>
-            {/* Cards — anatomia idêntica ao FilaCard real */}
+            {/* Cards — anatomia idêntica ao FilaCard real (SEM barra lateral) */}
             <div className="space-y-2 p-2 pt-1">
               {queue.map((q) => (
                 <div
@@ -222,10 +207,7 @@ function ProductMockup() {
                       : "bg-muted/40 ring-1 ring-transparent"
                   }`}
                 >
-                  <span
-                    className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full"
-                    style={{ background: q.stripe }}
-                  />
+                  {/* Barra lateral removida */}
                   <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-bold text-foreground">
                     {q.initials}
                     {q.unread && (
@@ -259,7 +241,7 @@ function ProductMockup() {
                 </div>
               ))}
               <div className="pt-0.5 text-center text-[8px] text-muted-foreground/60">
-                Fim da lista · 4 demandas
+                Fim da lista · 5 demandas
               </div>
             </div>
           </div>
