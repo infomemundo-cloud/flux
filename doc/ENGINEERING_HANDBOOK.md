@@ -1,29 +1,21 @@
 # Engineering Handbook — Flux
 
-Manual de engenharia do Flux: o que o sistema é, como está construído e como
-operá-lo. Documento **declarativo** — descreve o estado vigente, não a jornada até
-ele. O "porquê" das escolhas não óbvias está em [`DECISIONS_LOG.md`](./DECISIONS_LOG.md).
+Manual de engenharia do Flux: o que o sistema é, como está construído e como operá-lo. Documento **declarativo** — descreve o estado vigente, não a jornada até ele. O "porquê" das escolhas não óbvias está em [`DECISIONS_LOG.md`](./DECISIONS_LOG.md).
 
 ---
 
 ## 0. Como ler este manual
 
-- **Fonte da verdade:** código no disco + comportamento observado. Este texto é
-  mapa, não lei. Divergiu → corrija o texto na mesma sessão.
-- **Sem valores reais:** todos os identificadores são placeholders. Valores vivem
-  em `doc/private/` (fora do git) e no gerenciador de env.
-- **Status:** ✅ implementado com evidência · 🟡 código pronto, runtime a validar ·
-  ⏸️ diferido por decisão · 🔭 evolução por gatilho de escala.
+- **Fonte da verdade:** código no disco + comportamento observado. Este texto é mapa, não lei. Divergiu → corrija o texto na mesma sessão.
+- **Sem valores reais:** todos os identificadores são placeholders. Valores vivem em `doc/private/` (fora do git) e no gerenciador de env.
+- **Status:** ✅ implementado com evidência · 🟡 código pronto, runtime a validar ·  ⏸️ diferido por decisão · 🔭 evolução por gatilho de escala.
 - **Mapa de arquivos:** `flux.md`. Aqui não há árvore de diretórios (anti-drift).
 
 ---
 
 ## 1. O produto
 
-Flux é uma plataforma web de **atendimento compartilhado**: mensagens de WhatsApp
-viram demandas numa fila única, com responsável, estado, prioridade, prazo e
-histórico auditado. Público-alvo: PMEs brasileiras que atendem por um número
-compartilhado entre várias pessoas.
+Flux é uma plataforma web de **atendimento compartilhado**: mensagens de WhatsApp viram demandas numa fila única, com responsável, estado, prioridade, prazo e histórico auditado. Público-alvo: PMEs brasileiras que atendem por um número compartilhado entre várias pessoas.
 
 **Papéis dentro da organização**
 
@@ -35,10 +27,7 @@ compartilhado entre várias pessoas.
 | `operador` | Atende (suas + órfãs), assume, responde; vê Fila/Dashboard/Alertas/Equipe |
 | `agente_ia` | Papel técnico de automação; **não pode concluir** demanda (revisão humana) |
 
-**Topologia de canal (decisão permanente):** 1 organização = 1 canal WhatsApp =
-1 instância Evolution, nomeada `org_<orgId>`, em **todos** os tiers. Canais futuros
-(Instagram, Telegram, e-mail) são *tipos* distintos, nunca instâncias extras de
-WhatsApp. Consequência: cota de instância não é cota de tier. Ver ADR-010.
+**Topologia de canal (decisão permanente):** 1 organização = 1 canal WhatsApp = 1 instância Evolution, nomeada `org_<orgId>`, em **todos** os tiers. Canais futuros (Instagram, Telegram, e-mail) são *tipos* distintos, nunca instâncias extras de WhatsApp. Consequência: cota de instância não é cota de tier. Ver ADR-010.
 
 ---
 
@@ -61,11 +50,8 @@ Evolution  → https://<dominio-apex>/api/public/ingest/wht_<token>
 App        → https://<host-evolution>       (envio de mensagens/mídia)
 ```
 
-- `www` é **obrigatório** nas URLs cadastradas no gateway de pagamento: o redirect
-  308 do apex quebrava a entrega de webhook.
-- Auth (Supabase/Google): redirects cadastrados para apex (`/auth`, `/app`) +
-  localhost na porta real de dev. Callback OAuth é o nativo do Supabase
-  (`https://<project-ref>.supabase.co/auth/v1/callback`).
+- `www` é **obrigatório** nas URLs cadastradas no gateway de pagamento: o redirect 308 do apex quebrava a entrega de webhook.
+- Auth (Supabase/Google): redirects cadastrados para apex (`/auth`, `/app`) + localhost na porta real de dev. Callback OAuth é o nativo do Supabase (`https://<project-ref>.supabase.co/auth/v1/callback`).
 - Túnel/ngrok só em dev local (webhook exige HTTPS).
 
 **Variáveis de ambiente (nomes, nunca valores)**
@@ -88,21 +74,12 @@ CRON_SECRET                                  # Bearer do endpoint de cron
 ## 3. Mapa de responsabilidades e convenções
 
 - `createServerFn` **só** em `src/lib/**`. Rotas orquestram; não definem server fn.
-- Arquivo novo nasce em **pasta de domínio** (`lib/billing/`, `lib/demandas/`,
-  `lib/feedback/`, `lib/platform-admin/`). Raiz de `lib` só para cross-cutting
-  (`utils`, `friendly-error`, `error-capture`, `theme`).
-- Rota com componentes próprios = **pasta + `route.tsx`**; subpasta `-components/`
-  (prefixo `-` é ignorado pelo gerador). `routeTree.gen.ts` é gerado — nunca editar.
-- **Route id de layout aninhado** = caminho completo **com o arquivo**
-  (`/platform_admin/_protected/_x/x`); a index leva **trailing slash**
-  (`/platform_admin/_protected/_x/x/`). Id "só da pasta" quebra a tipagem de rotas.
-- Módulos pesados de backend (processors batch, service-role direto) usam sufixo
-  **`.server.ts`** e são consumidos por rota API pura — nunca importados, mesmo
-  indiretamente, por código client-side.
-- Config visual de componente global mora no wrapper próprio (ex. toaster), nunca
-  em `__root.tsx`.
-- Casts cirúrgicos (`as never` / `as any`) existem só onde o gerador de tipos do
-  Supabase não cobre jsonb/params nullable. São exceções localizadas, não padrão.
+- Arquivo novo nasce em **pasta de domínio** (`lib/billing/`, `lib/demandas/`, `lib/feedback/`, `lib/platform-admin/`). Raiz de `lib` só para cross-cutting (`utils`, `friendly-error`, `error-capture`, `theme`).
+- Rota com componentes próprios = **pasta + `route.tsx`**; subpasta `-components/` (prefixo `-` é ignorado pelo gerador). `routeTree.gen.ts` é gerado — nunca editar.
+- **Route id de layout aninhado** = caminho completo **com o arquivo** (`/platform_admin/_protected/_x/x`); a index leva **trailing slash** (`/platform_admin/_protected/_x/x/`). Id "só da pasta" quebra a tipagem de rotas.
+- Módulos pesados de backend (processors batch, service-role direto) usam sufixo **`.server.ts`** e são consumidos por rota API pura — nunca importados, mesmo indiretamente, por código client-side.
+- Config visual de componente global mora no wrapper próprio (ex. toaster), nunca em `__root.tsx`.
+- Casts cirúrgicos (`as never` / `as any`) existem só onde o gerador de tipos do Supabase não cobre jsonb/params nullable. São exceções localizadas, não padrão.
 
 ---
 
@@ -116,35 +93,23 @@ Defaults vivem **uma vez** no `defaultOptions` do QueryClient, com o router alin
 retry: 0 · refetchOnWindowFocus: false · keepPreviousData
 ```
 
-- Conteúdo pesado (logs, auditoria, relatórios) carrega **sob demanda**, por CTA
-  explícito — não no mount.
-- Pós-escrita, mutations do portal atualizam o cache local (`setQueryData` /
-  `setQueriesData`). Refetch de rede só quando o resultado não é determinístico
-  localmente (estado derivado de view, agregados do banco).
-- Memo server-side de 60s por org para leituras quentes (acesso, flags, quota,
-  tiers, tenants), invalidado na escrita.
-- **Exceção consciente:** páginas *append-only* de log/auditoria podem usar store
-  module-scope + fetch imperativo dentro do handler de clique, com filtros em
-  cascata e "carregar mais" explícito. F5 zera a sessão. É o caso dos logs de
-  webhook; não é licença geral.
+- Conteúdo pesado (logs, auditoria, relatórios) carrega **sob demanda**, por CTA explícito — não no mount.
+- Pós-escrita, mutations do portal atualizam o cache local (`setQueryData` /  `setQueriesData`). Refetch de rede só quando o resultado não é determinístico localmente (estado derivado de view, agregados do banco).
+- Memo server-side de 60s por org para leituras quentes (acesso, flags, quota, tiers, tenants), invalidado na escrita.
+- **Exceção consciente:** páginas *append-only* de log/auditoria podem usar store module-scope + fetch imperativo dentro do handler de clique, com filtros em cascata e "carregar mais" explícito. F5 zera a sessão. É o caso dos logs de webhook; não é licença geral.
 
 ### 4.2 Layout
 
-- Nenhuma superfície nova em desktop usa card 100% empilhado: toda aba nasce em
-  **grid de colunas** (padrão Atendimento/Macros: acervo + editor).
-- Duas línguas visuais que não se misturam: **superfícies de marca** (auth, hub de
-  orgs, wizard) em slate fixo com escopo `dark` forçado; **superfícies de produto**
-  nos tokens de tema (light/dark/corporate).
-- Cores sempre por token (`--state-*`, `--pill-*`), nunca paleta hardcoded — os
-  três temas precisam continuar coerentes.
+- Nenhuma superfície nova em desktop usa card 100% empilhado: toda aba nasce em **grid de colunas** (padrão Atendimento/Macros: acervo + editor).
+- Duas línguas visuais que não se misturam: **superfícies de marca** (auth, hub de orgs, wizard) em slate fixo com escopo `dark` forçado; **superfícies de produto** nos tokens de tema (light/dark/corporate).
+- Cores sempre por token (`--state-*`, `--pill-*`), nunca paleta hardcoded — os três temas precisam continuar coerentes.
 - Scroll horizontal com affordance: faixa rolável + fade degradê na borda + snap.
 
 ### 4.3 RBAC em 3 camadas (defesa em profundidade)
 
 1. **UI** esconde o link/botão pelo papel.
 2. **Rota** redireciona quem não tem papel (URL direta não abre).
-3. **Servidor** valida de novo (`assertMember` / `assertOrgAdmin` / guards de
-   billing). Autoridade final é sempre do servidor — a UI é conveniência.
+3. **Servidor** valida de novo (`assertMember` / `assertOrgAdmin` / guards de billing). Autoridade final é sempre do servidor — a UI é conveniência.
 
 ### 4.4 Auditoria
 

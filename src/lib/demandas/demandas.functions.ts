@@ -237,6 +237,34 @@ const INITIAL_EVENTS_PAGE_SIZE = 20;
 const OLDER_EVENTS_PAGE_SIZE = 30;
 
 /**
+ * Chave cronológica de um evento: hora de ENVIO declarada pelo remetente
+ * (metadata.message_ts, capturada no ingest a partir do payload do canal —
+ * imune a races de commit entre webhooks paralelos), com fallback para
+ * created_at em eventos sem ela (sistema, comentários, legados).
+ * Strings ISO comparam lexicograficamente = cronologicamente.
+ */
+function eventChronoKey(e: any): string {
+  const ts = typeof e.metadata?.message_ts === "string" ? e.metadata.message_ts : "";
+  return ts || (e.created_at as string);
+}
+
+/**
+ * Ordena um lote de eventos pela cronologia da CONVERSA (asc).
+ * Tiebreak por created_at dá ordem total determinística pra empates
+ * de message_ts (granularidade de segundo do payload do canal).
+ */
+function sortChronological(events: any[]): any[] {
+  return [...events].sort((a, b) => {
+    const ka = eventChronoKey(a);
+    const kb = eventChronoKey(b);
+    if (ka !== kb) return ka < kb ? -1 : 1;
+    const ca = a.created_at as string;
+    const cb = b.created_at as string;
+    return ca < cb ? -1 : ca > cb ? 1 : 0;
+  });
+}
+
+/**
  * Assina URLs de mídia pra uma lista de eventos (paralelo, tolerante a
  * falhas — evento com falha de assinatura volta com media_url_signed=null
  * e o bubble mostra "mídia indisponível").
@@ -338,10 +366,16 @@ export const getDemanda = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(INITIAL_EVENTS_PAGE_SIZE + 1);
     const hasMore = (eventsRaw ?? []).length > INITIAL_EVENTS_PAGE_SIZE;
-    const window = (eventsRaw ?? []).slice(0, INITIAL_EVENTS_PAGE_SIZE).reverse();
-    // Cursor = created_at do evento MAIS ANTIGO da janela. Se hasMore=false,
-    // cursor=null sinaliza "fim do histórico" pro cliente.
-    const olderCursor: string | null = hasMore && window.length > 0 ? (window[0].created_at as string) : null;
+    const page = (eventsRaw ?? []).slice(0, INITIAL_EVENTS_PAGE_SIZE);
+    // Ordem cronológica pela hora de ENVIO (metadata.message_ts) — imune a
+    // races de commit entre webhooks paralelos. Legado/sistema caem no
+    // fallback created_at. Cursor/paginação seguem por created_at (estável).
+    const window = sortChronological(page);
+    // Cursor = MENOR created_at do lote (último do fetch DESC): garante que
+    // a próxima página (lt cursor) não repita nada desta janela mesmo quando
+    // a cronologia diverge da ordem de insert.
+    const olderCursor: string | null =
+      hasMore && page.length > 0 ? (page[page.length - 1].created_at as string) : null;
     const signedEvents = await signEventsMedia(window);
     // Identidade dos personagens: quem criou, mudou status, comentou e é responsável.
     const ids = new Set<string>();
@@ -441,9 +475,10 @@ export const listOlderEvents = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(data.limit + 1);
     const hasMore = (eventsRaw ?? []).length > data.limit;
-    const window = (eventsRaw ?? []).slice(0, data.limit).reverse();
+    const page = (eventsRaw ?? []).slice(0, data.limit);
+    const window = sortChronological(page);
     const olderCursor: string | null =
-      hasMore && window.length > 0 ? (window[0].created_at as string) : null;
+      hasMore && page.length > 0 ? (page[page.length - 1].created_at as string) : null;
     // 3. Assina URLs de mídia SÓ do lote novo
     const signed = await signEventsMedia(window);
     // 4. Atores do lote (batch único)

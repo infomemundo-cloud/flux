@@ -63,6 +63,8 @@ type Normalized = z.infer<typeof Body> & {
   whatsapp_jid?: string | null;
   instance_name?: string | null;
   message_id?: string | null;
+  /** Hora de ENVIO declarada pelo remetente (ISO UTC), pra ordenação cronológica real. */
+  message_ts?: string | null;
   participant_name?: string | null;
   participant_jid?: string | null;
   evolution_server_url?: string | null;
@@ -121,6 +123,7 @@ const EvolutionPayload = z.object({
       participant: z.string().max(180).optional(),
     }),
     pushName: z.string().max(120).nullish(),
+    messageTimestamp: z.number().nullish(),
     message: z
       .object({
         conversation: z.string().max(4000).nullish(),
@@ -500,6 +503,10 @@ function normalize(
         whatsapp_jid: jid,
         instance_name: parsed.data.instance ?? null,
         message_id: d.key.id ?? null,
+        message_ts:
+          typeof d.messageTimestamp === "number"
+            ? new Date(d.messageTimestamp * 1000).toISOString()
+            : null,
         external_ref: d.key.id ?? undefined,
         participant_name: participantName,
         participant_jid: participantJid,
@@ -1078,6 +1085,7 @@ export const Route = createFileRoute("/api/public/ingest/$token")({
             whatsapp_jid: b.whatsapp_jid ?? null,
             instance_name: b.instance_name ?? null,
             message_id: b.message_id ?? null,
+            message_ts: b.message_ts ?? null,
             participant_name: b.participant_name ?? null,
             participant_jid: b.participant_jid ?? null,
             // Nome do contato embutido no frame Realtime: o toast do layout
